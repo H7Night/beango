@@ -29,7 +29,16 @@ beango -type binance "<binance-spot-export.zip>" --dry-run
 beango -type binance -sync --from 2020-01-01 --to 2026-12-31 --symbols BTCUSDT,ETHUSDT
 ```
 
-Binance 使用完整商品/FIFO 记账：现有 `Assets:Crypto` 作为 C2C 买币的 CNY 账户，Binance 资产使用 `Assets:Binance:<币种>`。设置 `BINANCE_API_KEY`、`BINANCE_API_SECRET`，网络受限时设置 `HTTPS_PROXY`。现阶段 Futures 只识别并报告暂不支持。
+Binance 使用商品/FIFO 记账，资产使用 `Assets:Binance:<币种>`。设置 `BINANCE_API_KEY`、`BINANCE_API_SECRET`，网络受限时设置 `HTTPS_PROXY`。API 导入应输出到暂存目录，再与账本按来源编号及跨渠道付款核对；不要直接覆盖账本。
+
+```sh
+# C2C 指定本次订单实际使用的法币账户；若付款账户不一致，应分开核对
+beango -type binance -sync --c2c-only --c2c-account Assets:AliPay:Balance --from 2026-12-01 --to 2026-12-14 --dry-run
+# USDⓈ-M 合约，成交品种从流水发现，也可额外指定
+beango -type binance -sync --futures-only --futures-transfer-account Assets:Binance:USDT --symbols BTCUSDT --from 2026-12-01 --to 2026-12-14 --dry-run
+```
+
+C2C API 仅提供近六个月数据，分段和分页读取；币种或手续费无法处理时会中止。合约资金流水仅提供近三个月数据，查询以六天为一段，并在单段达到 1000 条时继续拆分；成交手续费及已实现盈亏必须与资金流水逐笔对账。合约划转的对方账户无法由资金流水确定；仅在确认全部 USDT 划转均使用该账户时指定 `--futures-transfer-account`，否则工具会中止并要求人工核对。清算费用计入 `Expenses:Crypto:Fees:Liquidation`，其他尚未支持的流水类型会中止。合约 CSV 暂时只识别并诊断。
 
 ### Web 模式
 

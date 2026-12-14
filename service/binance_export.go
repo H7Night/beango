@@ -35,7 +35,11 @@ func RenderBinanceTransaction(txn GeneratedTransaction) string {
 			fmt.Fprintf(&b, " {%s %s}", posting.Cost.String(), posting.CostCurrency)
 		}
 		if posting.HasPrice {
-			fmt.Fprintf(&b, " @ %s %s", posting.Price.String(), posting.PriceCurrency)
+			if posting.TotalPrice {
+				fmt.Fprintf(&b, " @@ %s %s", posting.Price.String(), posting.PriceCurrency)
+			} else {
+				fmt.Fprintf(&b, " @ %s %s", posting.Price.String(), posting.PriceCurrency)
+			}
 		}
 		b.WriteByte('\n')
 	}
@@ -152,6 +156,9 @@ var fixedCryptoDeclarations = []string{
 	"1970-01-01 open Expenses:CapitalLoss:Crypto",
 	"1970-01-01 open Expenses:Crypto:Fees:Trading",
 	"1970-01-01 open Expenses:Crypto:Fees:Withdrawal",
+	"1970-01-01 open Expenses:Crypto:Fees:Liquidation",
+	"1970-01-01 open Income:Crypto:Funding",
+	"1970-01-01 open Expenses:Crypto:Funding",
 }
 
 func writeMergedLines(path string, lines []string) error {

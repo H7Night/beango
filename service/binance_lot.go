@@ -31,6 +31,7 @@ type GeneratedPosting struct {
 	PriceCurrency string
 	HasCost       bool
 	HasPrice      bool
+	TotalPrice    bool
 }
 
 type GeneratedTransaction struct {

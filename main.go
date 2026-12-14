@@ -19,13 +19,17 @@ import (
 var errHelp = errors.New("help requested")
 
 type cliOptions struct {
-	sourceType, outputDir string
-	merge, passAll        bool
-	binanceSync, dryRun   bool
-	from, to              string
-	symbols               []string
-	cryptoFolder          string
-	args                  []string
+	sourceType, outputDir  string
+	merge, passAll         bool
+	binanceSync, dryRun    bool
+	c2cOnly                bool
+	futuresOnly            bool
+	from, to               string
+	symbols                []string
+	cryptoFolder           string
+	c2cAccount             string
+	futuresTransferAccount string
+	args                   []string
 }
 
 // parseArgs 解析命令行参数，支持 flag 与位置参数任意顺序。
@@ -69,6 +73,10 @@ func parseArgs(raw []string) (cliOptions, error) {
 			options.passAll = true
 		case arg == "-sync" || arg == "--sync":
 			options.binanceSync = true
+		case arg == "--futures-only":
+			options.futuresOnly = true
+		case arg == "--c2c-only":
+			options.c2cOnly = true
 		case arg == "-dry-run" || arg == "--dry-run":
 			options.dryRun = true
 		case arg == "--from" || arg == "-from":
@@ -103,6 +111,18 @@ func parseArgs(raw []string) (cliOptions, error) {
 					options.symbols = append(options.symbols, symbol)
 				}
 			}
+		case arg == "--futures-transfer-account":
+			item, err := value(raw, &i, arg)
+			if err != nil {
+				return cliOptions{}, err
+			}
+			options.futuresTransferAccount = item
+		case arg == "--c2c-account":
+			item, err := value(raw, &i, arg)
+			if err != nil {
+				return cliOptions{}, err
+			}
+			options.c2cAccount = item
 		case arg == "--crypto-folder" || arg == "-crypto-folder":
 			item, err := value(raw, &i, arg)
 			if err != nil {
@@ -130,6 +150,8 @@ func usage() {
 	fmt.Fprintf(os.Stderr, "  -sync\n    \tBinance API 同步模式\n")
 	fmt.Fprintf(os.Stderr, "  --from/--to YYYY-MM-DD\n    \tBinance 同步时间范围\n")
 	fmt.Fprintf(os.Stderr, "  --symbols BTCUSDT,ETHUSDT\n    \tBinance API 查询交易对\n")
+	fmt.Fprintf(os.Stderr, "  --c2c-only --c2c-account ACCOUNT\n    \t查询 C2C 并指定实际法币账户\n")
+	fmt.Fprintf(os.Stderr, "  --futures-only [--futures-transfer-account ACCOUNT]\n    \t查询 USDⓈ-M 合约；需确认划转对方账户\n")
 	fmt.Fprintf(os.Stderr, "  --dry-run\n    \tBinance 只预览，不写 bean 文件\n")
 	fmt.Fprintf(os.Stderr, "  --crypto-folder NAME\n    \tBinance 输出子目录 (默认: 2-crypto)\n")
 }
@@ -150,7 +172,7 @@ func main() {
 	// 如果指定了 -type，走 CLI 模式
 	if options.sourceType != "" {
 		if options.sourceType == "binance" {
-			if err := service.RunBinanceCLI(service.BinanceCLIOptions{Sync: options.binanceSync, DryRun: options.dryRun, From: options.from, To: options.to, Symbols: options.symbols, Input: firstArg(options.args), OutputDir: options.outputDir, CryptoFolder: options.cryptoFolder}); err != nil {
+			if err := service.RunBinanceCLI(service.BinanceCLIOptions{Sync: options.binanceSync, C2COnly: options.c2cOnly, C2CAccount: options.c2cAccount, FuturesOnly: options.futuresOnly, FuturesTransferAccount: options.futuresTransferAccount, DryRun: options.dryRun, From: options.from, To: options.to, Symbols: options.symbols, Input: firstArg(options.args), OutputDir: options.outputDir, CryptoFolder: options.cryptoFolder}); err != nil {
 				fmt.Fprintf(os.Stderr, "错误: %v\n", err)
 				os.Exit(1)
 			}

@@ -59,3 +59,14 @@ func TestParseArgsUnknownFlag(t *testing.T) {
 		t.Fatal("未知选项应返回错误")
 	}
 }
+
+func TestParseBinanceC2CAndFuturesScope(t *testing.T) {
+	c2c, err := parseArgs([]string{"-type", "binance", "-sync", "--c2c-only", "--c2c-account", "Assets:AliPay:Balance"})
+	if err != nil || !c2c.c2cOnly || c2c.c2cAccount != "Assets:AliPay:Balance" {
+		t.Fatalf("c2c=%+v err=%v", c2c, err)
+	}
+	futures, err := parseArgs([]string{"-type", "binance", "-sync", "--futures-only"})
+	if err != nil || !futures.futuresOnly {
+		t.Fatalf("futures=%+v err=%v", futures, err)
+	}
+}

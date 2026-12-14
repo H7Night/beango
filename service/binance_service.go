@@ -14,20 +14,75 @@ import (
 )
 
 type BinanceCLIOptions struct {
-	Sync         bool
-	DryRun       bool
-	From         string
-	To           string
-	Symbols      []string
-	Input        string
-	OutputDir    string
-	CryptoFolder string
+	Sync                   bool
+	C2COnly                bool
+	C2CAccount             string
+	FuturesOnly            bool
+	FuturesTransferAccount string
+	DryRun                 bool
+	From                   string
+	To                     string
+	Symbols                []string
+	Input                  string
+	OutputDir              string
+	CryptoFolder           string
 }
 
 func RunBinanceCLI(options BinanceCLIOptions) error {
 	from, to, err := parseBinanceDateRange(options.From, options.To)
 	if err != nil {
 		return err
+	}
+	if options.FuturesOnly && !from.IsZero() && from.Before(time.Now().AddDate(0, -3, 0)) {
+		return fmt.Errorf("合约资金流水仅提供近三个月，请缩短查询范围")
+	}
+	if options.C2COnly && !from.IsZero() && from.Before(time.Now().AddDate(0, -6, 0)) {
+		return fmt.Errorf("C2C API 仅提供近六个月，请缩短查询范围")
+	}
+	if options.C2COnly && options.FuturesOnly {
+		return fmt.Errorf("只能选择一种同步类型")
+	}
+	if options.C2COnly || options.FuturesOnly {
+		if options.C2COnly && !strings.HasPrefix(options.C2CAccount, "Assets:") {
+			return fmt.Errorf("C2C 必须通过 --c2c-account 指定实际付款账户")
+		}
+		if !options.Sync {
+			return fmt.Errorf("--c2c-only 需要 --sync")
+		}
+		client, err := NewBinanceClientFromEnv()
+		if err != nil {
+			return err
+		}
+		var transactions []GeneratedTransaction
+		if options.FuturesOnly {
+			transactions, err = client.FetchFuturesTransactions(context.Background(), from, to, options.Symbols, options.FuturesTransferAccount)
+		} else {
+			transactions, err = client.FetchC2COrders(context.Background(), from, to)
+			for i := range transactions {
+				transactions[i].Postings[1].Account = options.C2CAccount
+				crypto := transactions[i].Postings[0].Account
+				if transactions[i].Postings[0].Units.IsPositive() {
+					transactions[i].Metadata["chain"] = options.C2CAccount + " => " + crypto
+				} else {
+					transactions[i].Metadata["chain"] = crypto + " => " + options.C2CAccount
+				}
+			}
+		}
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "Binance 分录: %d\n", len(transactions))
+		if options.DryRun {
+			for _, txn := range transactions {
+				fmt.Print(RenderBinanceTransaction(txn))
+			}
+			return nil
+		}
+		outputDir := options.OutputDir
+		if outputDir == "" {
+			outputDir = model.GetConfigString("outputFolder", model.DefaultOutputFolder)
+		}
+		return WriteBinanceTransactions(transactions, outputDir, options.CryptoFolder)
 	}
 	var events []BinanceEvent
 	var diagnostics []BinanceDiagnostic

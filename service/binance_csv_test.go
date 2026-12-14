@@ -11,7 +11,7 @@ import (
 
 func findZipByHeader(t *testing.T, required ...string) string {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join("..", "test", "Binance-*.zip"))
+	paths, err := filepath.Glob(filepath.Join("testdata", "Binance-*.zip"))
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("找不到 Binance fixture: %v", err)
 	}
